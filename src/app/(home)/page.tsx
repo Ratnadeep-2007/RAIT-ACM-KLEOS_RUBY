@@ -7,7 +7,7 @@ import Hero from "@/modules/landing/views/hero";
 
 export default function Home() {
   return (
-    <div>
+    <div className="bg-black min-h-screen text-white font-sans selection:bg-purple-500/30 selection:text-white overflow-hidden">
       <Navbar />
       <Hero />
       <Features />

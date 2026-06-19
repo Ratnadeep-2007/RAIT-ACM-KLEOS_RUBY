@@ -1,3 +1,5 @@
+"use client";
+
 import Markdown from "react-markdown";
 import Link from "next/link";
 import React from "react";
@@ -18,6 +20,14 @@ import {
   ArrowLeft,
   ArrowRight,
   RotateCw,
+  Mic,
+  Terminal,
+  Award,
+  Activity,
+  Cpu,
+  FileCode,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { GeneratedAvatar } from "@/components/generated-avatar";
@@ -28,6 +38,225 @@ import { RecapChatProvider } from "./recap-chat-provider";
 import { Button } from "@/components/ui/button";
 import { jsPDF } from "jspdf";
 import { toast } from "sonner";
+import { useTRPC } from "@/trpc/client";
+
+import { useQuery } from "@tanstack/react-query";
+
+interface SandboxLedgerProps {
+  meetingId: string;
+}
+
+const SandboxLedger = ({ meetingId }: SandboxLedgerProps) => {
+  const trpc = useTRPC();
+  const { data: ledger, isLoading } = useQuery(
+    trpc.tutorials.getVerificationLedger.queryOptions({
+      meetingId,
+    })
+  );
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 bg-white rounded-lg border">
+        <Loader2 className="size-8 animate-spin text-purple-600 mb-3" />
+        <p className="text-zinc-500 text-xs font-semibold">Retrieving sandbox verification logs...</p>
+      </div>
+    );
+  }
+
+  if (!ledger || ledger.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center text-center py-16 px-4 bg-white rounded-lg border">
+        <div className="p-3.5 bg-purple-50 rounded-2xl text-purple-600 mb-4">
+          <Award className="size-6" />
+        </div>
+        <h3 className="text-base font-bold text-zinc-900 mb-1">No Sandbox Checkpoints Recorded</h3>
+        <p className="text-zinc-500 text-xs max-w-sm leading-relaxed font-medium">
+          No checkpoints or reverse-tutoring tasks were attempted during this video learning session.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white rounded-lg border p-6 flex flex-col gap-6">
+      <div className="flex flex-col gap-1 border-b pb-4">
+        <div className="flex items-center gap-2 text-xl font-bold text-purple-600">
+          <Award className="size-6" />
+          <h2>Sandbox Verification Ledger</h2>
+        </div>
+        <p className="text-muted-foreground text-xs font-medium">
+          Review all active checkpoints, code challenges, and reverse-tutoring explanations recorded during this session.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-6 mt-2">
+        {ledger.map((item: any) => {
+          const isReverse = item.checkpointMode === "reverse";
+          const formattedTime = (() => {
+            const m = Math.floor(item.checkpointTime / 60);
+            const s = item.checkpointTime % 60;
+            return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+          })();
+
+          return (
+            <div
+              key={item.id}
+              className={`border rounded-2xl overflow-hidden transition-all duration-200 hover:shadow-md ${
+                item.isVerified
+                  ? "border-emerald-100 bg-emerald-50/10 hover:border-emerald-200"
+                  : "border-red-100 bg-red-50/10 hover:border-red-200"
+              }`}
+            >
+              {/* Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b bg-gray-50/50">
+                <div className="flex items-center gap-2">
+                  {isReverse ? (
+                    <Badge className="bg-purple-600 hover:bg-purple-700 text-white border-none font-bold text-[10px] px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                      <Mic className="size-3" />
+                      Reverse Tutoring
+                    </Badge>
+                  ) : (
+                    <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white border-none font-bold text-[10px] px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                      <Terminal className="size-3" />
+                      Active Sandbox
+                    </Badge>
+                  )}
+                  <span className="text-zinc-500 font-bold text-[11px] uppercase tracking-wide">
+                    Checkpoint at {formattedTime}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {item.isVerified ? (
+                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-100 font-bold text-[10px] px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                      <CheckCircle2Icon className="size-3 text-emerald-600" />
+                      Verified
+                    </Badge>
+                  ) : (
+                    <Badge className="bg-red-100 text-red-800 border-red-200 hover:bg-red-100 font-bold text-[10px] px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                      <AlertCircle className="size-3 text-red-600" />
+                      Failed
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              {/* Body */}
+              <div className="p-5 flex flex-col gap-4">
+                {/* Submitted text / transcript */}
+                {isReverse ? (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-1.5 text-zinc-500 font-bold text-[10px] uppercase tracking-wider">
+                      <Mic className="size-3.5 text-zinc-400" />
+                      <span>Transcribed Explanation (Recorded)</span>
+                    </div>
+                    <blockquote className="bg-zinc-50 rounded-xl p-4 border border-zinc-100 text-sm italic text-zinc-700 leading-relaxed relative">
+                      "{item.submittedText || item.submittedTranscript || "No transcription text captured."}"
+                    </blockquote>
+                  </div>
+                ) : (
+                  <>
+                    {item.submissionType === "code" && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-1.5 text-zinc-500 font-bold text-[10px] uppercase tracking-wider">
+                          <FileCode className="size-3.5 text-zinc-400" />
+                          <span>Submitted Code Challenge Solution</span>
+                        </div>
+                        <div className="relative font-mono text-xs bg-zinc-950 border border-zinc-900 rounded-xl p-4 overflow-x-auto text-zinc-350 max-h-60 shadow-inner">
+                          <pre>{item.submittedCode || "// No code submitted."}</pre>
+                        </div>
+                      </div>
+                    )}
+                    {item.submissionType === "text" && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-1.5 text-zinc-500 font-bold text-[10px] uppercase tracking-wider">
+                          <Terminal className="size-3.5 text-zinc-400" />
+                          <span>Submitted Sandbox Concept Answer</span>
+                        </div>
+                        <blockquote className="bg-zinc-50 rounded-xl p-4 border border-zinc-100 text-sm text-zinc-700 leading-relaxed relative">
+                          "{item.submittedText || "No response text captured."}"
+                        </blockquote>
+                      </div>
+                    )}
+                    {item.submissionType === "quiz" && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-1.5 text-zinc-500 font-bold text-[10px] uppercase tracking-wider">
+                          <ListChecksIcon className="size-3.5 text-zinc-400" />
+                          <span>Multiple Choice Quiz Result</span>
+                        </div>
+                        <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-4 text-xs font-semibold text-zinc-700">
+                          Selected Option Index: <span className="font-extrabold text-indigo-600">{item.submittedAnswerIndex !== null ? String.fromCharCode(65 + item.submittedAnswerIndex!) : "N/A"}</span>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* Score Indicators */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-1">
+                  <div className="flex flex-col gap-1 w-full bg-gray-50/50 p-3 rounded-xl border">
+                    <div className="flex justify-between items-center text-[9px] font-bold tracking-wider text-zinc-500 uppercase">
+                      <span>Accuracy</span>
+                      <span className="font-extrabold text-zinc-950">{item.scoreCorrectness ?? 0}%</span>
+                    </div>
+                    <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 rounded-full transition-all"
+                        style={{ width: `${item.scoreCorrectness ?? 0}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {isReverse && (
+                    <>
+                      <div className="flex flex-col gap-1 w-full bg-gray-50/50 p-3 rounded-xl border">
+                        <div className="flex justify-between items-center text-[9px] font-bold tracking-wider text-zinc-500 uppercase">
+                          <span>Clarity</span>
+                          <span className="font-extrabold text-zinc-950">{item.scoreClarity ?? 0}%</span>
+                        </div>
+                        <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-indigo-500 rounded-full transition-all"
+                            style={{ width: `${item.scoreClarity ?? 0}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-1 w-full bg-gray-50/50 p-3 rounded-xl border">
+                        <div className="flex justify-between items-center text-[9px] font-bold tracking-wider text-zinc-500 uppercase">
+                          <span>Confidence</span>
+                          <span className="font-extrabold text-zinc-950">{item.scoreConfidence ?? 0}%</span>
+                        </div>
+                        <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-purple-500 rounded-full transition-all"
+                            style={{ width: `${item.scoreConfidence ?? 0}%` }}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* AI Tutor Feedback */}
+                {item.aiFeedback && (
+                  <div className="flex flex-col gap-1.5 bg-purple-50/50 border border-purple-100 rounded-xl p-4 text-xs">
+                    <span className="font-extrabold text-purple-900 uppercase tracking-widest text-[8px]">
+                      AI Tutor Evaluation
+                    </span>
+                    <p className="text-purple-950 font-medium leading-relaxed">
+                      {item.aiFeedback}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 interface CompletedStateProps {
   data: MeetingGetOne;
@@ -287,37 +516,24 @@ export const CompletedState = ({ data }: CompletedStateProps) => {
                   Suggested Videos
                 </TabsTrigger>
                 <TabsTrigger
-                  value="transcript"
-                  className="text-muted-foreground rounded-none bg-background data-[state=active]:shadow-none border-b-2 border-transparent data-[state-active]:border-b-primary data-[state-active]:text-accent-foreground h-full hover:text-accent-foreground"
+                  value="sandbox"
+                  className="text-muted-foreground rounded-none bg-background data-[state=active]:shadow-none border-b-2 border-transparent data-[state-active]:border-b-primary data-[state-active]:text-accent-foreground h-full hover:text-accent-foreground font-bold"
                 >
-                  <FileTextIcon />
-                  Transcript
-                </TabsTrigger>
-                <TabsTrigger
-                  value="recording"
-                  className="text-muted-foreground rounded-none bg-background data-[state=active]:shadow-none border-b-2 border-transparent data-[state-active]:border-b-primary data-[state-active]:text-accent-foreground h-full hover:text-accent-foreground"
-                >
-                  <FileVideoIcon />
-                  Recording
+                  <Award className="size-4 mr-1.5" />
+                  Sandbox Ledger
                 </TabsTrigger>
                 <TabsTrigger
                   value="chat"
                   className="text-muted-foreground rounded-none bg-background data-[state=active]:shadow-none border-b-2 border-transparent data-[state-active]:border-b-primary data-[state-active]:text-accent-foreground h-full hover:text-accent-foreground"
                 >
-                  <SparklesIcon />
+                  <SparklesIcon className="size-4 mr-1.5" />
                   Ask AI
                 </TabsTrigger>
               </TabsList>
             </ScrollArea>
           </div>
-          <TabsContent value="recording">
-            <div className="bg-white rounded-lg border px-4 py-5 ">
-              <video
-                src={data.recordingUrl!}
-                className="w-full rounded-lg"
-                controls
-              ></video>
-            </div>
+          <TabsContent value="sandbox">
+            <SandboxLedger meetingId={data.id} />
           </TabsContent>
           <TabsContent value="chat">
             <RecapChatProvider
@@ -326,9 +542,6 @@ export const CompletedState = ({ data }: CompletedStateProps) => {
               agentName={data.agent?.name}
               agentId={data.agent?.id}
             />
-          </TabsContent>
-          <TabsContent value="transcript">
-            <Transcript meetingId={data.id} />
           </TabsContent>
           <TabsContent value="videos">
             <div className="bg-white rounded-lg border p-6 flex flex-col gap-4">

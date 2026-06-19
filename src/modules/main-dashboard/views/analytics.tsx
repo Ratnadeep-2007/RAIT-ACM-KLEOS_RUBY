@@ -14,7 +14,7 @@ export default function Analytics() {
 
   const cards = [
     {
-      title: "Total Meetings",
+      title: "Total Sandbox Sessions",
       value: data.totalMeetings,
       icon: CalendarDays,
       color: "text-blue-600",
@@ -23,16 +23,7 @@ export default function Analytics() {
       hoverBg: "group-hover:bg-blue-100",
     },
     {
-      title: "Total Tutors",
-      value: data.totalTutors,
-      icon: Users,
-      color: "text-green-600",
-      bgColor: "bg-green-50",
-      hoverColor: "group-hover:text-green-700",
-      hoverBg: "group-hover:bg-green-100",
-    },
-    {
-      title: "Total Meeting Time",
+      title: "Total Practice Time",
       value: data.totalHours,
       suffix: "h",
       icon: Clock,
@@ -44,7 +35,7 @@ export default function Analytics() {
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
       {cards.map((card, index) => {
         const IconComponent = card.icon;
         return (

@@ -35,17 +35,17 @@ export const MeetingsView = () => {
   const handleDelete = async (e: Event, id: string) => {
     e.stopPropagation();
     const confirmDelete = window.confirm(
-      "Are you sure you want to delete this meeting permanently? This action cannot be undone.",
+      "Are you sure you want to delete this session permanently? This action cannot be undone.",
     );
     if (!confirmDelete) return;
 
     try {
       await removeMeeting({ id });
-      toast.success("Meeting deleted successfully");
+      toast.success("Session deleted successfully");
       queryClient.invalidateQueries(trpc.meetings.getMany.queryFilter());
     } catch (err) {
       console.error(err);
-      toast.error("Failed to delete meeting");
+      toast.error("Failed to delete session");
     }
   };
 
@@ -63,7 +63,7 @@ export const MeetingsView = () => {
               onSelect={(e) => handleDelete(e, row.id)}
             >
               <Trash className="w-4 h-4 mr-2" />
-              Delete Meeting
+              Delete Session
             </ContextMenuItem>
           </ContextMenuContent>
         )}

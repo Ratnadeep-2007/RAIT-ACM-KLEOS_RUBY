@@ -20,13 +20,8 @@ import { DashboardUserButton } from "./dashboard-user-button";
 const Section = [
   {
     icon: VideoIcon,
-    label: "Meetings",
+    label: "Sandbox Sessions",
     href: "/dashboard/meetings",
-  },
-  {
-    icon: GraduationCap,
-    label: "Tutor",
-    href: "/dashboard/tutor",
   },
 ];
 

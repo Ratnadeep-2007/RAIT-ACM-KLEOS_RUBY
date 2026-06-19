@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { FaGithub } from "react-icons/fa";
 
 export default function Footer() {
   return (
-    <footer className="h-12 w-full">
-      <div className="lg:px-0 px-4 flex h-full mx-auto max-w-4xl w-full justify-between items-center">
-        <div>© 2025 Lumina.ai. All rights reserved.</div>
+    <footer className="py-8 bg-black border-t border-white/5 w-full text-zinc-600 font-semibold text-[11px]">
+      <div className="flex flex-col sm:flex-row justify-between items-center max-w-5xl mx-auto px-6 gap-4">
+        <div>© 2026 Lumina.ai. All rights reserved. Built for active self-learning.</div>
+        <div className="flex gap-4">
+          <Link href="#features" className="hover:text-white transition-colors">Features</Link>
+          <Link href="#about" className="hover:text-white transition-colors">About</Link>
+        </div>
       </div>
     </footer>
   );

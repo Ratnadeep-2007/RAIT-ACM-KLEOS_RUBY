@@ -107,6 +107,17 @@ export const CallUI = ({
     }
   }, [callingState]);
 
+  // Auto-join the call to bypass the WebRTC lobby and go straight to sandbox setup
+  useEffect(() => {
+    if (call && callingState === CallingState.IDLE) {
+      call.join({ create: true }).then(() => {
+        setShow("call");
+      }).catch((err) => {
+        console.error("Auto join call failed:", err);
+      });
+    }
+  }, [call, callingState]);
+
   return (
     <StreamTheme className="h-screen w-screen overflow-hidden">
       {show === "lobby" && (

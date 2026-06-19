@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useCallStateHooks } from "@stream-io/video-react-sdk";
 
 type FaceApiModule = typeof import("face-api.js");
 
@@ -15,11 +14,10 @@ export const useEmotionDetection = (
   onConfused: () => void,
   enabled: boolean = false,
 ): EmotionDetectionResult => {
-  const { useCameraState } = useCallStateHooks();
-  const { mediaStream } = useCameraState();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isModelsLoaded, setIsModelsLoaded] = useState(false);
   const [currentEmotion, setCurrentEmotion] = useState<string | null>(null);
+  const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
   const faceApiRef = useRef<FaceApiModule | null>(null);
   const consecutiveConfusionCount = useRef(0);
   const onConfusedRef = useRef(onConfused);
@@ -59,10 +57,44 @@ export const useEmotionDetection = (
     };
   }, [enabled, isModelsLoaded]);
 
+  // Natively capture webcam media stream
+  useEffect(() => {
+    if (!enabled) {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+        setMediaStream(null);
+      }
+      return;
+    }
+
+    let isMounted = true;
+    let activeStream: MediaStream | null = null;
+
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then((stream) => {
+        if (isMounted) {
+          activeStream = stream;
+          setMediaStream(stream);
+        } else {
+          stream.getTracks().forEach((track) => track.stop());
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to get webcam stream for emotion detection:", err);
+      });
+
+    return () => {
+      isMounted = false;
+      if (activeStream) {
+        activeStream.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, [enabled]);
+
   // Sync media stream to hidden video element
   useEffect(() => {
     if (videoRef.current) {
-      videoRef.current.srcObject = mediaStream || null;
+      videoRef.current.srcObject = mediaStream;
     }
   }, [mediaStream]);
 

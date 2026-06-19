@@ -154,6 +154,17 @@ export const meetingsRouter = createTRPCRouter({
         .where(eq(meetings.id, id))
         .returning();
 
+      if (finalUpdateData.status === "processing") {
+        await inngest.send({
+          name: "meetings/processing",
+          data: {
+            meeting_id: id,
+          },
+        }).catch((err) => {
+          console.error("[procedures update] Failed to trigger Inngest:", err);
+        });
+      }
+
       return updatedMeeting;
     }),
 
@@ -193,11 +204,11 @@ export const meetingsRouter = createTRPCRouter({
             settings_override: {
               transcription: {
                 language: "en",
-                mode: "auto-on",
-                closed_caption_mode: "auto-on",
+                mode: "disabled",
+                closed_caption_mode: "disabled",
               },
               recording: {
-                mode: "auto-on",
+                mode: "disabled",
                 quality: "1080p",
               },
             },

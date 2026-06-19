@@ -118,6 +118,13 @@ export const MeetingForm = ({
     },
   });
 
+  const firstAgentId = agent.data?.items?.[0]?.id;
+  React.useEffect(() => {
+    if (firstAgentId && !form.getValues("agentId")) {
+      form.setValue("agentId", firstAgentId);
+    }
+  }, [firstAgentId, form]);
+
   const isEdit = !!initialValues?.id;
   const isPending = createMeeting.isPending || updateMeeting.isPending;
   const onSubmit = (values: z.infer<typeof meetingsInsertSchema>) => {
@@ -133,10 +140,6 @@ export const MeetingForm = ({
 
   return (
     <>
-      <NewAgentDialog
-        open={openANewAgentDialog}
-        onOpenChange={setOpenNewAgentDialog}
-      />
       <Form {...form}>
         <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit as any)}>
           <FormField
@@ -144,82 +147,16 @@ export const MeetingForm = ({
             control={form.control as any}
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Name</FormLabel>
+                <FormLabel>Session Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="Enter meeting name" {...field} />
+                  <Input placeholder="Enter session name" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
-          <FormField
-            name="agentId"
-            control={form.control as any}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Tutor</FormLabel>
-                <FormControl>
-                  <CommandSelect
-                    options={(agent.data?.items ?? []).map((agent) => ({
-                      id: agent.id,
-                      value: agent.id,
-                      children: (
-                        <div className="flex items-center gap-2">
-                          <GeneratedAvatar
-                            seed={agent.name}
-                            variant="botttsNeutral"
-                            className="border size-6"
-                          />
-                          <span>{agent.name}</span>
-                        </div>
-                      ),
-                    }))}
-                    onSelect={field.onChange}
-                    onSearch={setAgentSearch}
-                    value={field.value}
-                    placeholder="Select an agent"
-                  />
-                </FormControl>
 
-                <FormDescription>
-                  Not Found what you are looking for?{" "}
-                  <button
-                    type="button"
-                    onClick={() => setOpenNewAgentDialog(true)}
-                    className="text-primary hover:underline"
-                  >
-                    Create new Tutor
-                  </button>
-                </FormDescription>
-
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            name="isPublic"
-            control={form.control as any}
-            render={({ field }) => (
-              <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-xs">
-                <div className="space-y-0.5">
-                  <FormLabel>Public Meeting</FormLabel>
-                  <FormDescription>
-                    Allow other students to discover and join your study
-                    session.
-                  </FormDescription>
-                </div>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-
-          <div className="flex justify-end gap-x-2">
+          <div className="flex justify-end gap-x-2 pt-2">
             {onCancel && (
               <Button
                 variant="ghost"

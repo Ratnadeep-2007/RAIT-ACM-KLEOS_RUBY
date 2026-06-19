@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, pgEnum, customType, index } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, pgEnum, customType, index, integer, jsonb } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
 import { use } from "react";
 import { AGENT_LANGUAGE_OPTIONS, AGENT_SUBJECT_OPTIONS } from "@/lib/constants/agent-options";
@@ -176,3 +176,56 @@ export const meetings = pgTable("meetings", {
   index("idx_meetings_agent_id").on(table.agentId),
   index("idx_meetings_status").on(table.status),
 ]);
+
+export const tutorialVideos = pgTable("tutorial_videos", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => nanoid()),
+  meetingId: text("meeting_id").references(() => meetings.id, { onDelete: "cascade" }),
+  videoUrl: text("video_url").notNull(),
+  title: text("title"),
+  duration: integer("duration"), // in seconds
+  // Array of checkpoints: [
+  //   { 
+  //     time: 180, 
+  //     type: "code" | "conceptual" | "quiz", 
+  //     topic: "Middleware",
+  //     question: "Explain next()...",
+  //     starterCode: "...", 
+  //     options: ["option A", "option B", "option C", "option D"],
+  //     correctAnswer: 1, // index of option
+  //     reversePrompt: "I don't get what 'next' does. Help?" 
+  //   }
+  // ]
+  checkpoints: jsonb("checkpoints").notNull().default([]), 
+  currentProgress: integer("current_progress").default(0), // in seconds
+  isLocked: boolean("is_locked").default(false),
+  createdAt: timestamp("created_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
+
+export const verificationLedger = pgTable("verification_ledger", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => nanoid()),
+  meetingId: text("meeting_id").references(() => meetings.id, { onDelete: "cascade" }),
+  checkpointTime: integer("checkpoint_time").notNull(),
+  checkpointMode: text("checkpoint_mode").notNull(), // "sandbox" | "reverse"
+  submissionType: text("submission_type").notNull(), // "code" | "text" | "audio" | "quiz"
+  submittedCode: text("submitted_code"),
+  submittedText: text("submitted_text"),
+  submittedAnswerIndex: integer("submitted_answer_index"), // selected MCQ index
+  submittedTranscript: text("submitted_transcript"), // speech-to-text text
+  
+  // Graded scores for Reverse Tutorial Mode (0-100 range)
+  scoreCorrectness: integer("score_correctness"),
+  scoreClarity: integer("score_clarity"),
+  scoreConfidence: integer("score_confidence"),
+  
+  isVerified: boolean("is_verified").default(false),
+  aiFeedback: text("ai_feedback"),
+  verifiedAt: timestamp("verified_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+});

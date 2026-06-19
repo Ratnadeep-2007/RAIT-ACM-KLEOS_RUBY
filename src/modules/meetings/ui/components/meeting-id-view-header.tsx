@@ -46,7 +46,7 @@ export const MeetingIdViewHeader = ({
 
   const onCopyId = () => {
     navigator.clipboard.writeText(meetingId);
-    toast.success("Meeting ID copied to clipboard!");
+    toast.success("Session ID copied to clipboard!");
   };
 
   return (
@@ -56,7 +56,7 @@ export const MeetingIdViewHeader = ({
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink asChild className="font-medium text-xl">
-                <Link href={"/dashboard/meetings"}>My Meeting</Link>
+                <Link href={"/dashboard/meetings"}>My Sandbox Sessions</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator className="text-foreground text-xl font-medium [&>svg]:size-4">
@@ -83,7 +83,7 @@ export const MeetingIdViewHeader = ({
             onClick={onCopyInvite}
           >
             <Share2Icon className="size-4" />
-            Invite Others
+            Share Link
           </Button>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
@@ -94,11 +94,11 @@ export const MeetingIdViewHeader = ({
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={onCopyInvite} className="md:hidden">
                 <Share2Icon className="size-4 text-black" />
-                Copy Invite Link
+                Copy Share Link
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onCopyId}>
                 <CopyIcon className="size-4 text-black" />
-                Copy Meeting ID
+                Copy Session ID
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onEdit}>
                 <PencilIcon className="size-4 text-black" />

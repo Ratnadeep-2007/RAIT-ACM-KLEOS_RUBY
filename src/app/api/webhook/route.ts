@@ -9,7 +9,8 @@ import {
 import { eq, and, not } from "drizzle-orm";
 import { NextResponse, NextRequest } from "next/server";
 import { db } from "@/db";
-import { agents, meetings } from "@/db/schema";
+import { agents, meetings, tutorialVideos } from "@/db/schema";
+import { nanoid } from "nanoid";
 import { streamVideo } from "@/lib/stream-video";
 import { inngest } from "@/inngest/client";
 import { generatedAvatarUri } from "@/lib/avatar";
@@ -180,6 +181,15 @@ export async function POST(req: NextRequest) {
       .update(meetings)
       .set({ status: "processing", endedAt: new Date() })
       .where(and(eq(meetings.id, meetingId), eq(meetings.status, "active")));
+
+    await inngest.send({
+      name: "meetings/processing",
+      data: {
+        meeting_id: meetingId,
+      },
+    }).catch((err) => {
+      console.error("[webhook call.session_ended] Failed to trigger Inngest:", err);
+    });
   } else if (eventType === "call.transcription_ready") {
     const event = payload as CallTranscriptionReadyEvent;
     const meetingId = event.call_cid.split(":")[1];
@@ -254,8 +264,135 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: "ok" });
     }
 
+    // Handle @ytparser command
+    const containsYtparser = text.toLowerCase().includes("@ytparser");
+    if (containsYtparser) {
+      const ytUrlRegex = /(https?:\/\/(?:www\.)?(?:youtube\.com|shorts\/|v\/|embed\/|watch\?v=|\&v=)(?:[^\s]+))/gi;
+      const match = text.match(ytUrlRegex);
+      const videoUrl = match ? match[0] : null;
+
+      const channelType = event.channel_type || "livestream";
+      const channel = streamChat.channel(channelType, channelId);
+      await channel.create({
+        created_by_id: userId,
+      });
+      await channel.watch();
+
+      const avatarUrl = generatedAvatarUri({
+        seed: existingAgent.name,
+        variant: "botttsNeutral",
+      });
+
+      await streamChat.upsertUser({
+        id: existingAgent.id,
+        name: existingAgent.name,
+        image: avatarUrl,
+      });
+
+      await channel.addMembers([existingAgent.id]);
+
+      if (!videoUrl) {
+        await channel.sendMessage({
+          text: `⚠️ Please provide a valid YouTube link with the @ytparser command.\nExample: @ytparser https://www.youtube.com/watch?v=dQw4w9WgXcQ`,
+          user: {
+            id: existingAgent.id,
+            name: existingAgent.name,
+            image: avatarUrl,
+          },
+        });
+        return NextResponse.json({ status: "ok" });
+      }
+
+      // Check if tutorial already exists for this meeting
+      const [existingTutorial] = await db
+        .select()
+        .from(tutorialVideos)
+        .where(
+          and(
+            eq(tutorialVideos.meetingId, channelId),
+            eq(tutorialVideos.videoUrl, videoUrl)
+          )
+        );
+
+      if (existingTutorial) {
+        await channel.sendMessage({
+          text: `🎥 Active Sandbox is already running for this video! Check the Video Sandbox overlay.`,
+          user: {
+            id: existingAgent.id,
+            name: existingAgent.name,
+            image: avatarUrl,
+          },
+        });
+        return NextResponse.json({ status: "ok" });
+      }
+
+      const YTPARSER_URL = process.env.YTPARSER_SERVICE_URL ?? "http://localhost:8000";
+      try {
+        console.log(`[Webhook @ytparser] Calling ytparser service for ${videoUrl}...`);
+        const ytparserRes = await fetch(`${YTPARSER_URL}/setup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ video_url: videoUrl }),
+          signal: AbortSignal.timeout(45_000),
+        });
+
+        if (ytparserRes.ok) {
+          const data = await ytparserRes.json();
+          const title = data.title || "YouTube Tutorial";
+          const duration = data.duration || 600;
+          const checkpoints = data.checkpoints || [];
+
+          await db
+            .insert(tutorialVideos)
+            .values({
+              id: nanoid(),
+              meetingId: channelId,
+              videoUrl,
+              title,
+              duration,
+              checkpoints: checkpoints as any,
+              currentProgress: 0,
+              isLocked: false,
+            });
+
+          await channel.sendMessage({
+            text: `🎥 Active Sandbox generated successfully for "${title}"! Check the Video Sandbox overlay to start watching.`,
+            user: {
+              id: existingAgent.id,
+              name: existingAgent.name,
+              image: avatarUrl,
+            },
+          });
+        } else {
+          const errText = await ytparserRes.text();
+          console.error(`[Webhook @ytparser] ytparser service returned error:`, errText);
+          await channel.sendMessage({
+            text: `❌ Failed to parse YouTube tutorial. Please check if the video has English subtitles/transcripts enabled.`,
+            user: {
+              id: existingAgent.id,
+              name: existingAgent.name,
+              image: avatarUrl,
+            },
+          });
+        }
+      } catch (err: any) {
+        console.error(`[Webhook @ytparser] ytparser service failed:`, err);
+        await channel.sendMessage({
+          text: `❌ YouTube parser service is currently unreachable. Make sure the service is running.`,
+          user: {
+            id: existingAgent.id,
+            name: existingAgent.name,
+            image: avatarUrl,
+          },
+        });
+      }
+
+      return NextResponse.json({ status: "ok" });
+    }
+
     // Only respond if the message contains "@ai" (case-insensitive)
     const containsAiTag = text.toLowerCase().includes("@ai");
+
     if (!containsAiTag) {
       return NextResponse.json({ status: "ok" });
     }

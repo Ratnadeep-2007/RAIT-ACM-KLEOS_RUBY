@@ -25,7 +25,6 @@ export default function QuickAccess() {
 
   useEffect(() => {
     router.prefetch("/dashboard/meetings");
-    router.prefetch("/dashboard/tutor");
     if (latestMeeting?.id) {
       router.prefetch(`/dashboard/meetings/${latestMeeting.id}`);
     }
@@ -34,42 +33,42 @@ export default function QuickAccess() {
   const quickAccessItems = [
     {
       icon: <Pencil width={28} height={28} />,
-      text: "Create a new meeting",
-      description: "Start a new tutoring session",
+      text: "Create Sandbox Session",
+      description: "Start a new active learning sandbox",
       onClick: () => setisDialogeOpen(true),
       color: "blue",
     },
     {
       icon: <FileText width={28} height={28} />,
-      text: "See latest meeting summary",
-      description: "Review your last session",
+      text: "See latest Sandbox Ledger",
+      description: "Review your verified competencies",
       onClick: () => {
         if (!latestMeeting) {
-          toast.error("No meetings found. Create your first meeting!");
+          toast.error("No sandbox sessions found. Create your first session!");
           return;
         }
         if (latestMeeting.summary) {
           // Navigate to meeting page instead of opening summary directly
           router.push(`/dashboard/meetings/${latestMeeting.id}`);
         } else {
-          toast.error("No summary available for the latest meeting.");
+          toast.error("No ledger logs available for the latest session.");
         }
       },
       color: "green",
     },
     {
       icon: <Video width={28} height={28} />,
-      text: "See latest meeting recording",
-      description: "Watch your session replay",
+      text: "See latest session replay",
+      description: "Watch your tutorial replay video",
       onClick: () => {
         if (!latestMeeting) {
-          toast.error("No meetings found. Create your first meeting!");
+          toast.error("No sessions found. Create your first session!");
           return;
         }
         if (latestMeeting.recordingUrl) {
           window.open(latestMeeting.recordingUrl, "_blank");
         } else {
-          toast.error("No recording available for the latest meeting.");
+          toast.error("No replay recording available for the latest session.");
         }
       },
       color: "purple",

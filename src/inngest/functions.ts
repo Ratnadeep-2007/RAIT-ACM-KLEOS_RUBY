@@ -4,12 +4,13 @@ import JSONL from "jsonl-parse-stringify";
 // import { inngest } from "@/inngest/client";
 import { StreamTranscriptItem } from "@/modules/meetings/types";
 import { db } from "@/db";
-import { user, agents, meetings } from "@/db/schema";
+import { user, agents, meetings, tutorialVideos } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { Inngest } from "inngest"; // ✅ Import Inngest directly
 import { suggestYouTubeVideos } from "@/lib/youtube";
 import { z } from "zod";
 import { getGeminiModel } from "@/lib/gemini";
+import { YoutubeTranscript } from "youtube-transcript";
 
 // ✅ Define schema for summarizer output validation
 const summarizerOutputSchema = z.object({
@@ -75,13 +76,50 @@ const meetingsProcessing = inngest.createFunction(
   async ({ event, step }) => {
     const transcriptUrl = event.data.transcriptUrl || event.data.transcript_url;
     const { meeting_id } = event.data;
-    if (!transcriptUrl) {
-      console.error(`[Inngest meetingsProcessing] Failed: Missing transcriptUrl for meeting ${meeting_id}`);
-      throw new Error("Missing transcript_url");
-    }
+
+    // Helper to extract YouTube ID
+    const getYouTubeId = (url: string): string | null => {
+      const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+      const match = url.match(regExp);
+      return match && match[2].length === 11 ? match[2] : null;
+    };
 
     // 1. Fetch and parse transcript
     const transcript = await step.run("fetch-and-parse-transcript", async () => {
+      // Check if there is a tutorial video associated with this meeting
+      const [tutorial] = await db
+        .select()
+        .from(tutorialVideos)
+        .where(eq(tutorialVideos.meetingId, meeting_id))
+        .limit(1);
+
+      if (tutorial) {
+        console.log(`[Inngest meetingsProcessing] Found tutorial video ${tutorial.videoUrl} for meeting ${meeting_id}. Fetching YouTube transcript.`);
+        const videoId = getYouTubeId(tutorial.videoUrl);
+        if (videoId) {
+          try {
+            const rawTranscript = await YoutubeTranscript.fetchTranscript(videoId);
+            if (rawTranscript && rawTranscript.length > 0) {
+              const formatted = rawTranscript.map((t) => ({
+                speaker_id: "youtube_video",
+                text: t.text,
+                start_time: Math.round(t.offset / 1000).toString(),
+                end_time: Math.round((t.offset + t.duration) / 1000).toString(),
+              }));
+              console.log(`[Inngest meetingsProcessing] Successfully retrieved ${formatted.length} lines from YouTube transcript`);
+              return formatted;
+            }
+          } catch (ytErr) {
+            console.error(`[Inngest meetingsProcessing] YouTube transcript fetch failed:`, ytErr);
+          }
+        }
+      }
+
+      if (!transcriptUrl) {
+        console.warn(`[Inngest meetingsProcessing] No transcriptUrl and no tutorial found for meeting ${meeting_id}. Returning empty transcript.`);
+        return [];
+      }
+
       console.log(`[Inngest meetingsProcessing] Fetching transcript from ${transcriptUrl} for meeting ${meeting_id}`);
       try {
         const urlToFetch = transcriptUrl;
@@ -156,6 +194,9 @@ const meetingsProcessing = inngest.createFunction(
 
     // ✅ Map speakers to transcript
     const transcriptWithSpeakers = transcript.map((item) => {
+      if (item.speaker_id === "youtube_video") {
+        return { ...item, user: { name: "YouTube Video" } };
+      }
       const speaker = [...speakers.users, ...speakers.agents].find(s => s.id === item.speaker_id);
       return { ...item, user: { name: speaker ? speaker.name : "Unknown" } };
     });
